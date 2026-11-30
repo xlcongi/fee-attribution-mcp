@@ -1,5 +1,9 @@
 # fee-attribution-mcp
 
+[![publish](https://github.com/xlcongi/fee-attribution-mcp/actions/workflows/publish.yml/badge.svg)](https://github.com/xlcongi/fee-attribution-mcp/actions/workflows/publish.yml)
+[![npm](https://img.shields.io/npm/v/fee-attribution-mcp.svg)](https://www.npmjs.com/package/fee-attribution-mcp)
+[![license](https://img.shields.io/npm/l/fee-attribution-mcp.svg)](LICENSE)
+
 DeepSeek Harness 插件（MCP）：把 A 股成交记录的费用拆开算，并按券商交割单对账。
 
 > 非投资建议；费用以券商交割单为准。本地运行，不上传任何成交数据。

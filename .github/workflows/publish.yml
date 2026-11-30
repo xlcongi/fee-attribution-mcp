@@ -59,6 +59,11 @@ jobs:
             exit 1
           fi
 
+      - name: Run python tests
+        run: |
+          python -m pip install -q pytest mcp
+          PYTHONPATH="$PWD/python" python -m pytest python/fee_attribution/tests -q
+
       - name: Show tarball contents
         run: npm pack --dry-run
 

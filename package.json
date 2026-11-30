@@ -12,6 +12,7 @@
     "settlement"
   ],
   "license": "MIT",
+  "author": "xlcongi <xlcongi@foxmail.com>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/xlcongi/fee-attribution-mcp.git"
@@ -30,6 +31,7 @@
     "docs",
     "icon.svg",
     "python/**/*.py",
+    "python/**/*.csv",
     "README.md",
     "LICENSE"
   ],

@@ -22,7 +22,8 @@ param(
     [switch]$SkipNetwork
 )
 
-$ErrorActionPreference = 'Stop'
+# 用 Continue：npm/git 会把进度和警告写到 stderr，Stop 会把它们当成脚本致命错误
+$ErrorActionPreference = 'Continue'
 
 if (-not $Path) {
     $Path = Split-Path -Parent $PSCommandPath
@@ -90,6 +91,49 @@ if (Test-Path -LiteralPath $syncScript) {
 $pyDir = Join-Path $Path 'python\fee_attribution'
 $pyCount = @(Get-ChildItem -LiteralPath $pyDir -Filter '*.py' -File -ErrorAction SilentlyContinue).Count
 if ($pyCount -ge 10) { Pass "python 文件数: $pyCount" } else { Fail "python 文件数只有 $pyCount（应 >= 10）" }
+
+if (Get-Command py -ErrorAction SilentlyContinue) {
+    # 语法检查：用 ast.parse，不产生 __pycache__
+    $pyFiles = @(Get-ChildItem -LiteralPath $pyDir -Filter '*.py' -File -Recurse)
+    $args = $pyFiles | ForEach-Object { $_.FullName }
+    $check = & py -3 -c "import ast,sys,io
+bad=[]
+for f in sys.argv[1:]:
+    try:
+        ast.parse(io.open(f,encoding='utf-8').read())
+    except SyntaxError as e:
+        bad.append(f'{f}: {e.msg} line {e.lineno}')
+print(chr(10).join(bad) if bad else 'OK')" @args 2>&1
+    if ($LASTEXITCODE -eq 0 -and ($check -join '') -eq 'OK') {
+        Pass "python 语法检查通过（$($pyFiles.Count) 个文件）"
+    } else {
+        Fail "python 语法检查失败: $($check -join ' ')"
+    }
+
+    # 单元测试（源码副本自带）
+    $testsDir = Join-Path $pyDir 'tests'
+    if (Test-Path -LiteralPath $testsDir) {
+        Push-Location (Join-Path $Path 'python')
+        try {
+            $env:PYTHONPATH = (Join-Path $Path 'python')
+            $t = & py -3 -m pytest fee_attribution\tests -q 2>&1
+            if ($LASTEXITCODE -eq 0) {
+                $summary = ($t | Select-Object -Last 1)
+                Pass "单元测试通过: $summary"
+            } elseif ($t -match 'No module named pytest') {
+                Warn "未安装 pytest，跳过单元测试（pip install pytest）"
+            } else {
+                Fail "单元测试失败: $(($t | Select-Object -Last 3) -join ' ')"
+            }
+        } finally {
+            Pop-Location
+        }
+    } else {
+        Warn "python/fee_attribution/tests 不存在，先跑 sync.ps1"
+    }
+} else {
+    Warn "找不到 py 启动器，跳过语法与测试检查"
+}
 
 # ---------- 3. workflow ----------
 Section "GitHub Actions workflow"

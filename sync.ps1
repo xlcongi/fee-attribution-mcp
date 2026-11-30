@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    把 fee_attribution 的 Python 源码同步进 npm 插件包。
+    把 fee_attribution 的 Python 源码（含测试）同步进 npm 插件包。
 
 .DESCRIPTION
     插件的 python/fee_attribution/ 是源码副本，改完逻辑必须同步再发版，否则线上包仍是旧代码。
@@ -33,8 +33,27 @@ if (-not (Test-Path -LiteralPath $Dest)) {
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 }
 
-$srcFiles = Get-ChildItem -LiteralPath $Source -Filter '*.py' -File
-if ($srcFiles.Count -eq 0) {
+# 同步范围：包根目录 *.py + tests/*.py（测试进包，CI 才能跑回归）
+$pairs = @()
+Get-ChildItem -LiteralPath $Source -Filter '*.py' -File | ForEach-Object {
+    $pairs += [pscustomobject]@{ Rel = $_.Name; Full = $_.FullName }
+}
+$testSrc = Join-Path $Source 'tests'
+if (Test-Path -LiteralPath $testSrc) {
+    Get-ChildItem -LiteralPath $testSrc -Filter '*.py' -File | ForEach-Object {
+        $pairs += [pscustomobject]@{ Rel = "tests\$($_.Name)"; Full = $_.FullName }
+    }
+}
+
+# 样例交割单：测试会读它，必须一起同步
+$samplesSrc = Join-Path $Source 'samples'
+if (Test-Path -LiteralPath $samplesSrc) {
+    Get-ChildItem -LiteralPath $samplesSrc -File | ForEach-Object {
+        $pairs += [pscustomobject]@{ Rel = "samples\$($_.Name)"; Full = $_.FullName }
+    }
+}
+
+if ($pairs.Count -eq 0) {
     Write-Host "源目录没有 .py 文件: $Source" -ForegroundColor Red
     exit 2
 }
@@ -45,28 +64,32 @@ function Get-FileSha([string]$p) {
 }
 
 $added = @(); $updated = @(); $same = @()
-foreach ($f in $srcFiles) {
-    $target = Join-Path $Dest $f.Name
-    $srcHash = Get-FileSha $f.FullName
+foreach ($f in $pairs) {
+    $target = Join-Path $Dest $f.Rel
+    $targetDir = Split-Path -Parent $target
+    if (-not (Test-Path -LiteralPath $targetDir)) {
+        if ($Check) { $added += $f.Rel; continue }
+        New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+    }
+    $srcHash = Get-FileSha $f.Full
     $dstHash = Get-FileSha $target
     if ($null -eq $dstHash) {
-        $added += $f.Name
-        if (-not $Check) { Copy-Item -LiteralPath $f.FullName -Destination $target -Force }
+        $added += $f.Rel
+        if (-not $Check) { Copy-Item -LiteralPath $f.Full -Destination $target -Force }
     } elseif ($dstHash -ne $srcHash) {
-        $updated += $f.Name
-        if (-not $Check) { Copy-Item -LiteralPath $f.FullName -Destination $target -Force }
+        $updated += $f.Rel
+        if (-not $Check) { Copy-Item -LiteralPath $f.Full -Destination $target -Force }
     } else {
-        $same += $f.Name
+        $same += $f.Rel
     }
 }
 
 # 目标里多出来的 .py 通常是改名/删除后留下的孤儿，只报告不自动删
 $orphans = @()
-if (Test-Path -LiteralPath $Dest) {
-    $srcNames = $srcFiles.Name
-    $orphans = Get-ChildItem -LiteralPath $Dest -Filter '*.py' -File |
-        Where-Object { $srcNames -notcontains $_.Name } |
-        ForEach-Object { $_.Name }
+$srcRels = $pairs.Rel
+Get-ChildItem -LiteralPath $Dest -Filter '*.py' -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+    $rel = $_.FullName.Substring($Dest.Length).TrimStart('\')
+    if ($srcRels -notcontains $rel) { $orphans += $rel }
 }
 
 $mode = if ($Check) { '只检查' } else { '已同步' }
@@ -74,7 +97,7 @@ Write-Host ""
 Write-Host "== $mode ==" -ForegroundColor Cyan
 Write-Host "  源  : $Source"
 Write-Host "  目标: $Dest"
-Write-Host "  文件: 共 $($srcFiles.Count) 个 | 新增 $($added.Count) | 更新 $($updated.Count) | 未变 $($same.Count)"
+Write-Host "  文件: 共 $($pairs.Count) 个 | 新增 $($added.Count) | 更新 $($updated.Count) | 未变 $($same.Count)"
 if ($added.Count)   { Write-Host "  新增: $($added -join ', ')" }
 if ($updated.Count) { Write-Host "  更新: $($updated -join ', ')" }
 if ($orphans.Count) { Write-Host "  孤儿（目标多出来的，需人工确认）: $($orphans -join ', ')" -ForegroundColor Yellow }
@@ -92,4 +115,4 @@ if ($Check) {
 }
 
 Write-Host ""
-Write-Host "下一步：npm version patch && npm publish --access public" -ForegroundColor Green
+Write-Host "下一步：preflight.ps1 检查通过后 npm version patch" -ForegroundColor Green
