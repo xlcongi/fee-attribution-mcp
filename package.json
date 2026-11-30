@@ -1,6 +1,6 @@
 {
   "name": "fee-attribution-mcp",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "description": "A股费用归因 MCP 插件：逐笔拆解佣金/印花税/过户费，并按券商交割单对账",
   "keywords": [
