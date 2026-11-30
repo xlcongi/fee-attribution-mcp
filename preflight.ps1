@@ -182,8 +182,36 @@ if (-not (Test-Path -LiteralPath $wfPath)) {
     }
 }
 
-# ---------- 4. 打包内容 ----------
-Section "npm 打包内容"
+# ---------- 3b. 启动脚本 ----------
+Section "启动脚本 cordis.patch.yml"
+
+$patchPath = Join-Path $Path 'cordis.patch.yml'
+if (-not (Test-Path -LiteralPath $patchPath)) {
+    Fail "找不到 cordis.patch.yml"
+} else {
+    $patch = Get-Content -LiteralPath $patchPath -Raw -Encoding UTF8
+    Pass "cordis.patch.yml 存在"
+
+    if ($patch -match 'command:\s*py') {
+        Pass "启动命令用 py（避开 python.cmd 包装导致的 Connection closed）"
+    } else {
+        Fail "启动命令不是 py：PATH 里的 python 若是 .cmd 包装会启动失败"
+    }
+
+    if ($patch -match 'missing dependency') {
+        Pass "含 mcp 依赖缺失的友好提示"
+    } else {
+        Warn "启动脚本没有依赖缺失提示，用户只会看到 Connection closed"
+    }
+
+    if ($patch -match 'node_modules' -and $patch -match 'python') {
+        Pass "运行时可定位包内 python 目录"
+    } else {
+        Fail "启动脚本无法定位包内 python 目录"
+    }
+}
+
+
 
 Push-Location $Path
 try {

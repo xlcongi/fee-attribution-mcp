@@ -12,6 +12,13 @@
           - '-c'
           - |
             import glob, os, runpy, sys
+            try:
+                import mcp  # noqa: F401
+            except ModuleNotFoundError:
+                sys.exit(
+                    "fee-attribution-mcp: missing dependency 'mcp'. "
+                    "Install it with: py -3 -m pip install mcp"
+                )
             cands = []
             base = os.environ.get("DSH_PROFILE_DIR")
             if base:
