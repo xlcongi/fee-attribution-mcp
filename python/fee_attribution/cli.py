@@ -24,9 +24,20 @@ from fee_attribution.schedules import get_schedule, schedule_from_overrides
 
 def _build_schedule(args: argparse.Namespace):
     base = get_schedule(args.preset)
-    if any(
-        x is not None
-        for x in (args.commission_rate, args.min_commission, args.stamp_sell, args.transfer_sh)
+    scalar_overrides = (
+        args.commission_rate,
+        args.min_commission,
+        args.stamp_sell,
+        args.transfer_sh,
+        args.commission_rate_bond,
+        args.min_commission_bond,
+        args.schedule_name,
+    )
+    # 布尔开关单独传也必须生效，不能只靠 any(x is not None)
+    if (
+        any(x is not None for x in scalar_overrides)
+        or args.transfer_sz_extra
+        or args.stamp_on_etf
     ):
         return schedule_from_overrides(
             base,
@@ -35,6 +46,9 @@ def _build_schedule(args: argparse.Namespace):
             stamp_sell=args.stamp_sell,
             transfer_sh_one_way=args.transfer_sh,
             transfer_sz_extra=args.transfer_sz_extra,
+            stamp_on_etf=args.stamp_on_etf,
+            commission_rate_bond=args.commission_rate_bond,
+            min_commission_bond=args.min_commission_bond,
             name=args.schedule_name,
         )
     return base
@@ -140,8 +154,15 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument(
             "--transfer-sz-extra",
             action="store_true",
-            help="深市过户另计（默认否，视作佣金内）",
+            help="深市股票过户另计（默认否，视作佣金内；ETF 始终不收）",
         )
+        sp.add_argument(
+            "--stamp-on-etf",
+            action="store_true",
+            help="ETF 卖出也收印花税（默认否，仅 A 股股票收）",
+        )
+        sp.add_argument("--commission-rate-bond", type=float, default=None, help="债券现券佣金率")
+        sp.add_argument("--min-commission-bond", type=float, default=None, help="债券现券最低佣金")
         sp.add_argument("--schedule-name", default=None)
 
     audit = sub.add_parser("audit", help="导入交割 CSV，逐笔拆解并对账")

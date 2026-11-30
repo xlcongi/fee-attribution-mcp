@@ -31,6 +31,8 @@ PRESET_USER_BROKER = FeeSchedule(
     commission_rate_cb_sz=0.00025,
     min_commission_cb=1.0,
     zero_commission_bond_etf=True,
+    commission_rate_bond=0.00005,
+    min_commission_bond=1.0,
     notes="docs/USER_BROKER_FEES.md；面向个人复盘，不作大众默认。",
 )
 
@@ -57,6 +59,9 @@ def schedule_from_overrides(
     stamp_sell: float | None = None,
     transfer_sh_one_way: float | None = None,
     transfer_sz_extra: bool | None = None,
+    stamp_on_etf: bool | None = None,
+    commission_rate_bond: float | None = None,
+    min_commission_bond: float | None = None,
     name: str | None = None,
 ) -> FeeSchedule:
     b = base or DEFAULT_WANSAN_MIAN5
@@ -69,11 +74,17 @@ def schedule_from_overrides(
             b.transfer_sh_one_way if transfer_sh_one_way is None else float(transfer_sh_one_way)
         ),
         transfer_sz_extra=b.transfer_sz_extra if transfer_sz_extra is None else bool(transfer_sz_extra),
-        stamp_on_etf=b.stamp_on_etf,
+        stamp_on_etf=b.stamp_on_etf if stamp_on_etf is None else bool(stamp_on_etf),
         stamp_on_convertible=b.stamp_on_convertible,
         commission_rate_cb_sh=b.commission_rate_cb_sh,
         commission_rate_cb_sz=b.commission_rate_cb_sz,
         min_commission_cb=b.min_commission_cb,
         zero_commission_bond_etf=b.zero_commission_bond_etf,
+        commission_rate_bond=(
+            b.commission_rate_bond if commission_rate_bond is None else float(commission_rate_bond)
+        ),
+        min_commission_bond=(
+            b.min_commission_bond if min_commission_bond is None else float(min_commission_bond)
+        ),
         notes=b.notes,
     )

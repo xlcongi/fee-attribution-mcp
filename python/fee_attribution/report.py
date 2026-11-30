@@ -28,6 +28,7 @@ def rows_to_csv(rows: list[ReconcileRow], path: str | Path) -> Path:
         "actual_commission",
         "actual_stamp",
         "actual_transfer",
+        "actual_other",
         "actual_total_fee",
         "delta_commission",
         "delta_stamp",

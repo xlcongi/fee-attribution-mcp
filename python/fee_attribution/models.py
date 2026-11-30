@@ -6,7 +6,9 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 Side = Literal["buy", "sell"]
-Product = Literal["stock", "stock_etf", "bond_etf", "gold_etf", "convertible", "other"]
+Product = Literal[
+    "stock", "stock_etf", "bond_etf", "gold_etf", "convertible", "bond", "other"
+]
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,9 @@ class FeeSchedule:
     min_commission_cb: float | None = None
     # 债券/货币 ETF：佣金是否按 0
     zero_commission_bond_etf: bool = False
+    # 债券现券（国债/企业债等）佣金；None 表示沿用主佣金
+    commission_rate_bond: float | None = None
+    min_commission_bond: float | None = None
     notes: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,7 +113,8 @@ class ReconcileRow:
             "actual_commission": self.fill.actual_commission,
             "actual_stamp": self.fill.actual_stamp,
             "actual_transfer": self.fill.actual_transfer,
-            "actual_total_fee": self._actual_total(),
+            "actual_other": self.fill.actual_other,
+            "actual_total_fee": self.actual_total(),
             "delta_commission": self.delta_commission,
             "delta_stamp": self.delta_stamp,
             "delta_transfer": self.delta_transfer,
@@ -117,7 +123,7 @@ class ReconcileRow:
             "message": self.message,
         }
 
-    def _actual_total(self) -> float | None:
+    def actual_total(self) -> float | None:
         if self.fill.actual_total_fee is not None:
             return float(self.fill.actual_total_fee)
         parts = [
@@ -129,6 +135,9 @@ class ReconcileRow:
         if all(p is None for p in parts):
             return None
         return round(sum(float(p or 0) for p in parts), 2)
+
+    # 兼容旧调用点
+    _actual_total = actual_total
 
 
 @dataclass(frozen=True)

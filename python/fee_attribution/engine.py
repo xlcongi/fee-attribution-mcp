@@ -73,16 +73,20 @@ def classify_product(code: str, name: str = "") -> Product:
     ensure_supported(c)
     if c.startswith(("110", "111", "113", "118", "123", "127", "128")):
         return "convertible"
+    # 债券/货币 ETF：必须是 ETF/LOF 形态，纯国债现券不能落到这里
     if (
         c.startswith("511")
         or ("债" in n and ("ETF" in nu or "LOF" in nu))
         or "货币" in n
         or "短融" in n
-        or "国债" in n
     ):
         return "bond_etf"
     if c.startswith("518") or "黄金" in n:
         return "gold_etf"
+    # 债券现券（沪 010/019；深 10/11/12/13/14）：免印花税、无过户费
+    # 放在 ETF/LOF 段之前，避免「国债」这类名称被误判成股票
+    if c.startswith(("010", "019", "10", "11", "12", "13", "14")):
+        return "bond"
     if c.startswith(("51", "56", "58", "15", "16")) or "ETF" in nu or "LOF" in nu:
         return "stock_etf"
     return "stock"
@@ -102,6 +106,18 @@ def _commission_params(schedule: FeeSchedule, product: Product, code: str) -> tu
         vmin = (
             schedule.min_commission_cb
             if schedule.min_commission_cb is not None
+            else schedule.min_commission
+        )
+        return float(rate), float(vmin)
+    if product == "bond":
+        rate = (
+            schedule.commission_rate_bond
+            if schedule.commission_rate_bond is not None
+            else schedule.commission_rate
+        )
+        vmin = (
+            schedule.min_commission_bond
+            if schedule.min_commission_bond is not None
             else schedule.min_commission
         )
         return float(rate), float(vmin)
@@ -132,12 +148,11 @@ def calc_fee(
         elif product == "convertible" and sch.stamp_on_convertible:
             stamp = money2(notional * sch.stamp_sell)
 
+    # 过户费只针对股票（A 股/存托凭证）。ETF/LOF、可转债、债券现券均不收，
+    # 依据：中国结算投教基地「二级市场买卖 ETF 不用支付印花税和过户费」。
     transfer = 0.0
-    if product in ("stock", "stock_etf", "gold_etf", "bond_etf"):
-        if is_sh(code):
-            transfer = money2(notional * sch.transfer_sh_one_way)
-        elif sch.transfer_sz_extra:
-            transfer = money2(notional * sch.transfer_sh_one_way)
+    if product == "stock" and (is_sh(code) or sch.transfer_sz_extra):
+        transfer = money2(notional * sch.transfer_sh_one_way)
 
     return FeeBreakdown(
         commission=commission,
@@ -149,7 +164,8 @@ def calc_fee(
     )
 
 
-def _delta(actual: float | None, expected: float, tol: float) -> float | None:
+def _delta(actual: float | None, expected: float) -> float | None:
+    """实收 - 期望；容差由 reconcile_fill 统一判定，这里只算差额。"""
     if actual is None:
         return None
     return money2(float(actual) - expected)
@@ -172,9 +188,9 @@ def reconcile_fill(
         return ReconcileRow(
             fill, empty, None, None, None, None, "unsupported", str(e)
         )
-    dc = _delta(fill.actual_commission, expected.commission, tol)
-    ds = _delta(fill.actual_stamp, expected.stamp, tol)
-    dt = _delta(fill.actual_transfer, expected.transfer, tol)
+    dc = _delta(fill.actual_commission, expected.commission)
+    ds = _delta(fill.actual_stamp, expected.stamp)
+    dt = _delta(fill.actual_transfer, expected.transfer)
 
     actual_total = None
     if fill.actual_total_fee is not None:
@@ -192,6 +208,7 @@ def reconcile_fill(
             fill.actual_commission,
             fill.actual_stamp,
             fill.actual_transfer,
+            fill.actual_other,
             fill.actual_total_fee,
         )
     )
@@ -247,7 +264,7 @@ def summarize(rows: list[ReconcileRow]) -> dict[str, float | int | str]:
     notional = sum(r.fill.notional() for r in rows)
     actual_fees = []
     for r in rows:
-        t = r._actual_total()
+        t = r.actual_total()
         if t is not None:
             actual_fees.append(t)
     match_n = sum(1 for r in rows if r.status == "match")
