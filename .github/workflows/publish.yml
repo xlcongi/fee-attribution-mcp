@@ -19,10 +19,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # npm 12 要求 Node ^22.22.2；这里用 22 并在下面固定 npm 11，
-          # 两边都不卡引擎检查。npm 11 已支持 Trusted Publishing（>=11.5.1）。
+          # npm 12 要求 Node ^22.22.2；用 22 并固定 npm 11，避免引擎检查失败。
+          # 注意：这里故意不设 registry-url —— 它会写入 _authToken=${NODE_AUTH_TOKEN}，
+          # 在只靠 OIDC、没有 token 的场景下会让 npm 走进"空 token"分支。
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Upgrade npm
         run: npm install -g npm@11
@@ -38,9 +38,17 @@ jobs:
             exit 1
           fi
 
-      - name: Report version (manual run)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        run: echo "manual dispatch on $GITHUB_REF_NAME, package version $(node -p "require('./package.json').version")"
+      - name: Report environment (diagnostics)
+        run: |
+          echo "node: $(node --version)"
+          echo "npm : $(npm --version)"
+          echo "ref : $GITHUB_REF  ($GITHUB_EVENT_NAME)"
+          echo "repo: $GITHUB_REPOSITORY"
+          echo "registry: $(npm config get registry)"
+          echo "--- npmrc ---"
+          cat "$HOME/.npmrc" 2>/dev/null || echo "(no ~/.npmrc)"
+          echo "--- whoami ---"
+          npm whoami || echo "(npm whoami failed: 没有 token，符合 OIDC 预期)"
 
       - name: Check bundled python sources are present
         run: |
@@ -54,12 +62,7 @@ jobs:
       - name: Show tarball contents
         run: npm pack --dry-run
 
-      # 用 npm 的 Trusted Publishing（OIDC），不需要仓库里存 token。
-      # 若暂时没配 Trusted Publisher，改用 token：
-      #   仓库 Settings → Secrets → 新建 NPM_TOKEN
-      #   然后在下面 env 里打开 NODE_AUTH_TOKEN
       - name: Publish
-        run: npm publish --access public --provenance
+        run: npm publish --access public --provenance --registry https://registry.npmjs.org
         env:
-          # NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
