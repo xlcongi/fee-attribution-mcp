@@ -281,3 +281,23 @@ def test_infer_floor_uses_min_not_median():
     assert groups["股票(深)"]["suggested_min_commission"] == 5.0
     assert groups["股票ETF(沪)"]["inferred_commission_rate"] == 0.0001
 
+
+
+def test_sh_etf_transfer_follows_schedule():
+    """沪市 ETF 过户费：实盘预设收、大众预设不收（行业口径）。"""
+    fill = TradeFill(code="510300", side="buy", price=4.0, qty=1000, amount=4000)
+
+    user = calc_fee(fill, PRESET_USER_BROKER)
+    assert user.product == "stock_etf"
+    assert user.transfer == 0.04, "实盘交割单显示沪市 ETF 收 0.001% 过户费"
+    assert user.total == pytest.approx(0.44, abs=0.01)
+    assert user.stamp == 0.0, "ETF 免印花税"
+
+    default = calc_fee(fill, DEFAULT_WANSAN_MIAN5)
+    assert default.transfer == 0.0, "大众口径按行业规则免征"
+
+
+def test_sz_etf_has_no_transfer_under_user_preset():
+    fill = TradeFill(code="159915", side="buy", price=2.0, qty=1000, amount=2000)
+    b = calc_fee(fill, PRESET_USER_BROKER)
+    assert b.transfer == 0.0

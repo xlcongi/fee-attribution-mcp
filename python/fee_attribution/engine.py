@@ -148,10 +148,13 @@ def calc_fee(
         elif product == "convertible" and sch.stamp_on_convertible:
             stamp = money2(notional * sch.stamp_sell)
 
-    # 过户费只针对股票（A 股/存托凭证）。ETF/LOF、可转债、债券现券均不收，
-    # 依据：中国结算投教基地「二级市场买卖 ETF 不用支付印花税和过户费」。
+    # 过户费：股票双向收；沪市 ETF 是否收由 schedule.transfer_on_etf_sh 决定
+    # （行业口径免征，但国泰海通等券商对沪市 ETF 按 0.001% 实收，对账时须一致）。
     transfer = 0.0
-    if product == "stock" and (is_sh(code) or sch.transfer_sz_extra):
+    charge_transfer = product == "stock" or (
+        product == "stock_etf" and sch.transfer_on_etf_sh
+    )
+    if charge_transfer and (is_sh(code) or sch.transfer_sz_extra):
         transfer = money2(notional * sch.transfer_sh_one_way)
 
     return FeeBreakdown(

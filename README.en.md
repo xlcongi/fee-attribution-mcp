@@ -48,7 +48,7 @@ fee_calc(code="600519", side="sell", price=1450, qty=100, preset="user")
 
 ```text
 fee_audit(csv_path="D:\\statement.csv", preset="user")
-→ 4 fills, expected 95.27 vs actual 133.37, 3 mismatches listed with the delta per fill
+→ 4 fills, expected 95.31 vs actual 133.37, 3 mismatches listed with the delta per fill
 ```
 
 ## Fee model

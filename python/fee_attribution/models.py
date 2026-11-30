@@ -22,6 +22,8 @@ class FeeSchedule:
     transfer_sh_one_way: float = 0.00001
     # True：深市过户另计（双向同比例）；False：深市过户视作已含在佣金内
     transfer_sz_extra: bool = False
+    # 沪市 ETF/LOF 是否收过户费：行业口径免征，但部分券商（本机实盘）按 0.001% 收取
+    transfer_on_etf_sh: bool = False
     stamp_on_etf: bool = False
     stamp_on_convertible: bool = False
     # 可转债可覆盖佣金（不设则用主佣金）

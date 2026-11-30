@@ -25,6 +25,8 @@ PRESET_USER_BROKER = FeeSchedule(
     stamp_sell=0.0005,
     transfer_sh_one_way=0.00001,
     transfer_sz_extra=False,
+    # 实盘交割单（samples/sample_settlement.csv）显示沪市 ETF 也收 0.001% 过户费
+    transfer_on_etf_sh=True,
     stamp_on_etf=False,
     stamp_on_convertible=False,
     commission_rate_cb_sh=0.00005,
@@ -59,6 +61,7 @@ def schedule_from_overrides(
     stamp_sell: float | None = None,
     transfer_sh_one_way: float | None = None,
     transfer_sz_extra: bool | None = None,
+    transfer_on_etf_sh: bool | None = None,
     stamp_on_etf: bool | None = None,
     commission_rate_bond: float | None = None,
     min_commission_bond: float | None = None,
@@ -74,6 +77,9 @@ def schedule_from_overrides(
             b.transfer_sh_one_way if transfer_sh_one_way is None else float(transfer_sh_one_way)
         ),
         transfer_sz_extra=b.transfer_sz_extra if transfer_sz_extra is None else bool(transfer_sz_extra),
+        transfer_on_etf_sh=(
+            b.transfer_on_etf_sh if transfer_on_etf_sh is None else bool(transfer_on_etf_sh)
+        ),
         stamp_on_etf=b.stamp_on_etf if stamp_on_etf is None else bool(stamp_on_etf),
         stamp_on_convertible=b.stamp_on_convertible,
         commission_rate_cb_sh=b.commission_rate_cb_sh,
