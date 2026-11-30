@@ -1,0 +1,59 @@
+name: publish
+
+# 打 tag（v0.1.1 这种）即发布；也可在 Actions 页面手动触发
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # npm Trusted Publishing 需要 OIDC
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted Publishing 要求较新的 npm（>= 11.5.1）
+      - name: Upgrade npm
+        run: npm install -g npm@latest
+
+      - name: Check tag matches package.json version
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          echo "package.json=$PKG_VERSION  tag=$TAG_VERSION"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::tag 与 package.json 版本不一致，先跑 npm version 再打 tag"
+            exit 1
+          fi
+
+      - name: Check bundled python sources are present
+        run: |
+          COUNT=$(ls -1 python/fee_attribution/*.py | wc -l)
+          echo "python files: $COUNT"
+          if [ "$COUNT" -lt 10 ]; then
+            echo "::error::python/fee_attribution 下的文件少于 10 个，先本地跑 sync.ps1 再提交"
+            exit 1
+          fi
+
+      - name: Show tarball contents
+        run: npm pack --dry-run
+
+      # 用 npm 的 Trusted Publishing（OIDC），不需要仓库里存 token。
+      # 若暂时没配 Trusted Publisher，改用 token：
+      #   仓库 Settings → Secrets → 新建 NPM_TOKEN
+      #   然后在下面 env 里打开 NODE_AUTH_TOKEN
+      - name: Publish
+        run: npm publish --access public --provenance
+        env:
+          # NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'

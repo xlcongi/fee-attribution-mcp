@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "A-share fee attribution",
+    "description": "Break a fill into commission, stamp duty and transfer fee, and reconcile against the broker settlement statement. Fee rates are configurable; defaults target a retail account (0.01% commission, no minimum).",
+    "detail": "docs/DETAIL.md"
+  }
+}

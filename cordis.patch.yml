@@ -1,0 +1,30 @@
+- insert:
+    - id: fee-attribution-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: fee
+        transport: stdio
+        # Windows: use the py launcher. A `python` that resolves to a .cmd shim
+        # cannot be spawned directly and fails with "Connection closed".
+        command: py
+        args:
+          - '-3'
+          - '-c'
+          - |
+            import glob, os, runpy, sys
+            cands = []
+            base = os.environ.get("DSH_PROFILE_DIR")
+            if base:
+                cands.append(os.path.join(base, "node_modules", "fee-attribution-mcp", "python"))
+            cands += sorted(glob.glob(os.path.expanduser("~/.dsh/profiles/*/node_modules/fee-attribution-mcp/python")))
+            for c in cands:
+                if os.path.isdir(os.path.join(c, "fee_attribution")):
+                    sys.path.insert(0, c)
+                    break
+            else:
+                sys.exit("fee-attribution-mcp: bundled python/fee_attribution not found; reinstall the plugin")
+            runpy.run_module("fee_attribution.mcp_server", run_name="__main__")
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        failOnStartupError: true

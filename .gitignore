@@ -1,0 +1,22 @@
+# 依赖
+node_modules/
+
+# npm 缓存（本机环境变量把 cache 指到了字面量 %CD%）
+%CD%/
+.npm-cache/
+
+# 打包产物
+*.tgz
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 本地调试输出
+*.log
+
+# Python 字节码
+__pycache__/
+*.pyc
