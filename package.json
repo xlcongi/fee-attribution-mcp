@@ -3,15 +3,16 @@
   "version": "0.1.1",
   "type": "module",
   "description": "A股费用归因 MCP 插件：逐笔拆解佣金/印花税/过户费，并按券商交割单对账",
-  "keywords": [
-    "dsh-plugin",
-    "mcp",
-    "a-share",
-    "fee",
-    "commission",
-    "settlement"
-  ],
+  "keywords": ["dsh-plugin", "mcp", "a-share", "fee", "commission", "settlement"],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xlcongi/fee-attribution-mcp.git"
+  },
+  "homepage": "https://github.com/xlcongi/fee-attribution-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/xlcongi/fee-attribution-mcp/issues"
+  },
   "exports": {
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
