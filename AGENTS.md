@@ -98,6 +98,35 @@ origin = ssh://git@ssh.github.com:443/xlcongi/fee-attribution-mcp.git
 - 改了 `cordis.patch.yml` 需要重启 DSH（或重装插件）才生效
 - 启动命令用 `py`（`C:\Windows\py.exe`），因为 PATH 里的 `python` 是 `.cmd` 包装脚本，直接 spawn 会 `Connection closed`
 
+## 发布后的两件事
+
+1. **等 1–5 分钟再判断**：CI 变绿后 registry 可能仍返回 404（CDN 传播 / 暂存），
+   `npm view fee-attribution-mcp@<version>` 或 `registry.npmjs.org/fee-attribution-mcp/<version>` 再确认一次。
+   0.1.3 就出现过「CI 成功、registry 404、几分钟后正常」。
+2. **跑一次干净安装验证**（真实用户路径，别只信本地软链）：
+
+```powershell
+# 把包装进空目录，用它自带的启动命令起 MCP 并调工具
+py -3 <验证脚本>   # 见 _tmp/test_clean_install.py 的做法：
+                  # npm install fee-attribution-mcp@<ver> → DSH_PROFILE_DIR 指向该目录 →
+                  # 用 cordis.patch.yml 里的 -c 代码起 stdio → list_tools + fee_calc + fee_audit
+```
+
+判据：`tools=['fee_calc','fee_audit']`，`fee_calc` 与本地一致，`fee_audit` 笔数正确。
+
+> 注意：验证脚本里的 `DSH_PROFILE_DIR` 必须指向临时目录，且该目录里确实装上了包；
+> 否则启动脚本会回退到 `~/.dsh/profiles/*`，测到的是本机已装版本，等于没测。
+
+## 缺依赖时的行为
+
+启动脚本会先 `import mcp`，失败时输出一行可读提示并退出：
+
+```
+fee-attribution-mcp: missing dependency 'mcp'. Install it with: py -3 -m pip install mcp
+```
+
+（早期版本直接抛 `ModuleNotFoundError` traceback，DSH 侧只显示 `Connection closed`，用户无从排查。）
+
 ## 改动前的检查清单
 
 1. 费率是否仍与上面表格一致（尤其最低佣金 0、ETF 免印花税）
