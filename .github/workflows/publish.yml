@@ -19,14 +19,16 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # npm 12 要求 Node ^22.22.2；这里用 22 并在下面固定 npm 11，
+          # 两边都不卡引擎检查。npm 11 已支持 Trusted Publishing（>=11.5.1）。
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
-      # Trusted Publishing 要求较新的 npm（>= 11.5.1）
       - name: Upgrade npm
-        run: npm install -g npm@latest
+        run: npm install -g npm@11
 
       - name: Check tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
           TAG_VERSION="${GITHUB_REF_NAME#v}"
@@ -35,6 +37,10 @@ jobs:
             echo "::error::tag 与 package.json 版本不一致，先跑 npm version 再打 tag"
             exit 1
           fi
+
+      - name: Report version (manual run)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: echo "manual dispatch on $GITHUB_REF_NAME, package version $(node -p "require('./package.json').version")"
 
       - name: Check bundled python sources are present
         run: |
