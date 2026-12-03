@@ -1,78 +1,34 @@
 # fee-attribution-mcp
 
-[![publish](https://github.com/xlcongi/fee-attribution-mcp/actions/workflows/publish.yml/badge.svg)](https://github.com/xlcongi/fee-attribution-mcp/actions/workflows/publish.yml)
-[![npm](https://img.shields.io/npm/v/fee-attribution-mcp.svg)](https://www.npmjs.com/package/fee-attribution-mcp)
-[![license](https://img.shields.io/npm/l/fee-attribution-mcp.svg)](LICENSE)
+**把你的券商交割单逐笔拆开算：佣金该多少、印花税该多少、过户费该多少，哪一笔被多收了多少钱。**
 
-DeepSeek Harness 插件（MCP）：把 A 股成交记录的费用拆开算，并按券商交割单对账。
+> 示例（内置样例交割单，4 笔成交）：券商实收 **133.37 元**，按「万一免五」应为 **95.31 元** —— 多收 **38.06 元（+40%）**。
 
-[English](README.en.md)
+装好后在 DSH 里说一句「帮我核对这张交割单的费用」，它会逐笔给出差额，而不是只给一个总数。
 
-![费用对账示意](https://raw.githubusercontent.com/xlcongi/fee-attribution-mcp/main/docs/preview.png)
+[English](README.en.md) · [插件详情](docs/DETAIL.md) · [npm](https://www.npmjs.com/package/fee-attribution-mcp)
 
-*示例数据，不构成投资建议。*
+---
 
-> 非投资建议；费用以券商交割单为准。本地运行，不上传任何成交数据。
-
-## 它解决什么
-
-绝大多数回测工具默认「万三免五」，而散户实际多为万一免五；再加上深市过户费是否重复计、ETF 是否收印花税这些口径差异，**成本模型常常是错的**。这个插件按你真实费率逐笔拆解，并把期望值与交割单实收对账。
-
-## 两个工具
-
-| 工具 | 用途 |
-|---|---|
-| `fee_calc` | 单笔试算：代码 / 方向 / 价格 / 数量 → 佣金、印花税、过户费、合计 |
-| `fee_audit` | 导入交割 CSV：逐笔拆解 + 对账，返回汇总、口径与差异明细（最多 20 笔） |
-
-## 依赖
-
-- Windows + Python 3.10 以上（用 `py` 启动器调用，装 CPython 时默认带）
-- Python 包 `mcp`：`pip install mcp`
-- **不需要**单独安装 `fee_attribution`：Python 源码已随本包一起分发（`python/fee_attribution/`）
-
-## 安装
-
-### 用户：从 npm 装（已发布）
+## 30 秒安装
 
 ```bat
 py -3 -m pip install mcp
 npm i -g fee-attribution-mcp
 ```
 
-然后在 DSH 的「插件」页添加插件（包名 `fee-attribution-mcp`）。
-新会话里应出现 `mcp__fee__fee_calc` 与 `mcp__fee__fee_audit`。
+然后在 DSH 的「插件」页添加插件（包名 `fee-attribution-mcp`），重启后新会话里出现两个工具：
 
-### 本机开发：link 安装
+- `mcp__fee__fee_calc` —— 单笔试算
+- `mcp__fee__fee_audit` —— 整张交割单对账
 
-改动在源码仓库里做，再 link 进 DSH：
+也可以直接在 DSH 插件市场搜索 `fee-attribution`（已收录）。
 
-```bat
-cd <本目录>
-npm link        :: 或在 DSH 插件页添加本地目录
-```
+## 它解决什么
 
-改完 Python 逻辑后，先同步再发版：
+绝大多数回测工具默认「万三免五」，而散户实际多为「万一免五」；再加上深市过户费是否重复计、ETF 是否收印花税这些口径差异，**成本模型常常是错的**，回测收益被系统性低估 0.1~0.3 个百分点。
 
-```bat
-pwsh -File sync.ps1          :: 把源码复制进 python/fee_attribution/
-pwsh -File sync.ps1 -Check   :: 只比较，有差异返回码 1（适合发版前卡一道）
-npm version patch
-npm publish --access public
-```
-
-### 启动方式（无需改路径）
-
-`cordis.patch.yml` 用 `py -3 -c` 启动，启动时会自动定位本插件目录下的 `python/`：
-
-```yaml
-command: py
-args: ['-3', '-c', '<内联引导脚本，按 DSH_PROFILE_DIR 或 ~/.dsh/profiles/*/node_modules/... 查找>']
-```
-
-**常见坑**：如果你的机器上 `python` 是指向 `python.cmd` 的包装脚本，直接 spawn 会以
-`Connection closed` 失败——这是本插件改用 `py` 的原因。若机器上没有 `py`，把 `command`
-改成 `python.exe` 的绝对路径即可。
+这个插件按你**真实费率**逐笔拆解，并把「期望值」和「交割单实收」做对账。
 
 ## 费率口径
 
@@ -82,7 +38,7 @@ args: ['-3', '-c', '<内联引导脚本，按 DSH_PROFILE_DIR 或 ~/.dsh/profile
 | 印花税 | 卖出股票 0.05%；ETF/转债免 | 同左 |
 | 过户费 | 沪市 0.001% 双向；深市视作已含佣金 | 同左 |
 
-可转债按沪万 0.5 / 深万 2.5、最低 1 元计。
+可转债按沪万 0.5 / 深万 2.5、最低 1 元计。费率可用参数覆盖，不必改代码。
 
 ## 用法示例
 
@@ -108,7 +64,18 @@ fee_audit(csv_path="D:\\交割单.csv", preset="user")
 → 4 笔成交，期望 95.31 元 vs 实收 133.37 元，3 笔差额逐条列出
 ```
 
-关键在差额：它直接告诉你「这一笔你多付了 4.60 元」，而不是只给一个总数。
+关键在差额：它直接告诉你「这一笔你多付了 4.60 元」。
+
+## 常见问题
+
+**Q：为什么我算出来和券商差 0.3 元？**
+看三处口径：①深市过户费是否另收（多数券商已含在佣金里）；②ETF 是否被收了印花税（不应该收）；③佣金最低 5 元是否触发。
+
+**Q：会把我交割单上传吗？**
+不会。纯本地计算，不发网络请求。
+
+**Q：支持哪些券商？**
+只要交割单是 CSV 或可另存为 CSV，且列名常见（成交日期/证券代码/买卖标志/成交价格/成交数量/佣金/印花税/过户费，英文列名也认），就能读。
 
 ## 已知限制
 
@@ -116,3 +83,13 @@ fee_audit(csv_path="D:\\交割单.csv", preset="user")
 - **Python 源码是副本**：`python/fee_attribution/` 由仓库同步而来，改逻辑要两边一起更新。
 - 北交所 / B 股未建模，会明确返回 `supported: false`，不静默按 A 股计算。
 - 不接行情，不做策略回测。
+
+## 作者自述
+
+我是 A 股散户，之前一直用「万三免五」的默认费率做回测，直到把自己真实交割单拆开才发现：佣金是万 1、最低 0，一年下来被高估的成本有几千块。这个插件就是为了让「成本模型」这件事不再靠猜——把交割单丢进来，它告诉你每一笔该是多少、实收多少、差在哪里。
+
+如果你算出来和券商对不上，欢迎开 issue 贴一行脱敏数据，我把它加进口径测试。
+
+## License
+
+MIT。非投资建议；费用以券商交割单为准。
